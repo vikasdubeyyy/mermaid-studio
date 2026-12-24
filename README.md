@@ -44,14 +44,6 @@ checks the code.
 
 React, TypeScript, Vite, CodeMirror and Mermaid.
 
-## Versions
-
-`version` in `package.json` is the only source of the version number. It is shown in the footer, and
-the build writes it to `dist/version.json`. CI fails if the interface changes without a new version.
-
-The workflow in `.github/workflows/` also deploys the author's own copy. In a fork it runs the checks
-and skips the deploy.
-
 ## License
 
 MIT, see [`LICENSE`](LICENSE). The bundled fonts (Fraunces, Newsreader, JetBrains Mono) are under the
