@@ -52,16 +52,20 @@ function Studio() {
   const [code, setCode] = useState(initial.code);
   const [mermaidTheme, setMermaidTheme] = usePersistedState<MermaidTheme>(
     "mermaid-studio.theme",
-    initial.sharedTheme ?? (prefersDark ? "dark" : "default"),
+    prefersDark ? "dark" : "default",
+    initial.sharedTheme,
   );
   const [darkMode, setDarkMode] = usePersistedState("mermaid-studio.dark-mode", prefersDark);
   const [useCustomTheme, setUseCustomTheme] = usePersistedState(
     "mermaid-studio.use-custom-theme",
-    Boolean(initial.sharedVars),
+    false,
+    // A shared link says whether it uses custom colours, so it decides either way.
+    initial.fromShare ? Boolean(initial.sharedVars) : undefined,
   );
   const [themeVariables, setThemeVariables] = usePersistedState<ThemeVariables>(
     "mermaid-studio.theme-vars",
-    initial.sharedVars ?? DEFAULT_THEME_VARIABLES,
+    DEFAULT_THEME_VARIABLES,
+    initial.sharedVars,
   );
   const [exportOptions, setExportOptions] = usePersistedState<ExportOptions>("mermaid-studio.export-options", {
     sizeMode: "scale",
