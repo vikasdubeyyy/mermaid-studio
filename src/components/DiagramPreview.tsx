@@ -7,7 +7,8 @@ import {
   useState,
 } from "react";
 import mermaid from "mermaid";
-import { decorateLavender, lavenderConfig, loadLavender, prepareLavender } from "../lib/lavender";
+import { mermaidReady, mermaidThemeName } from "../lib/mermaidSetup";
+import { decorateLavender, lavenderConfig, loadLavender, prepareLavender, setLabelStyles } from "../lib/lavender";
 import type { MermaidTheme, ThemeVariables } from "../types";
 
 interface DiagramPreviewProps {
@@ -95,7 +96,7 @@ export const DiagramPreview = forwardRef<DiagramPreviewHandle, DiagramPreviewPro
       }
       mermaid.initialize({
         startOnLoad: false,
-        theme: themeVariables || theme === "lavender" ? "base" : theme,
+        theme: themeVariables || theme === "lavender" ? "base" : mermaidThemeName(theme),
         themeVariables: themeVariables
           ? {
               primaryColor: themeVariables.primaryColor,
@@ -125,9 +126,13 @@ export const DiagramPreview = forwardRef<DiagramPreviewHandle, DiagramPreviewPro
         const id = `mermaid-diagram-${renderCounter++}`;
         const lavender = theme === "lavender" && !themeVariables;
         const fontCss = lavender ? await loadLavender() : "";
-        const { svg } = await mermaid.render(id, lavender ? prepareLavender(trimmed) : trimmed);
+        await mermaidReady;
+        setLabelStyles(lavender ? darkMode : null);
+        const { svg, bindFunctions } = await mermaid.render(id, lavender ? prepareLavender(trimmed) : trimmed);
         if (containerRef.current) {
           containerRef.current.innerHTML = svg;
+          // Puts the HTML labels into the inserted diagram.
+          bindFunctions?.(containerRef.current);
           setError(null);
           setErrorLine(null);
 
