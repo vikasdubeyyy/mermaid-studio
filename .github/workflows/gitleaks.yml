@@ -1,0 +1,10 @@
+name: gitleaks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  secrets:
+    uses: vikasdubeyyy/.github/.github/workflows/gitleaks.yml@ec1027c7b131d4028d319cb5a663c17f3eee8925

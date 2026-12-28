@@ -1,0 +1,33 @@
+flowchart TD
+    subgraph entry [Writing]
+        app["App shell<br/>App.tsx"]
+        editor["Code editor<br/>CodeEditor.tsx"]
+        templates["Templates<br/>templates.ts"]
+        gist["Gist import<br/>gist.ts"]
+    end
+    subgraph render [Rendering]
+        preview["Live preview<br/>DiagramPreview.tsx"]
+        lavender["Lavender theme<br/>lavender.ts"]
+        custom["Custom theme editor<br/>ThemeEditor.tsx"]
+    end
+    subgraph keep [Keeping and sharing]
+        store["Saved diagrams<br/>storage.ts"]
+        link["Share link<br/>urlShare.ts"]
+        ink["Image links<br/>mermaidInk.ts"]
+    end
+    subgraph out [Export]
+        exporter["SVG and PNG files<br/>exportImage.ts"]
+        clip["Clipboard copy<br/>clipboard.ts"]
+    end
+
+    app --> editor
+    app --> templates
+    app --> gist
+    editor -->|code| preview
+    custom -->|colours and font| preview
+    preview -->|restyles with| lavender
+    app --> store
+    app --> link
+    app --> ink
+    app --> exporter
+    app --> clip

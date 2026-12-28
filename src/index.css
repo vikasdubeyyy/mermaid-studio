@@ -1,0 +1,107 @@
+/* Theme: "Monsoon logbook", shared with vikasdubey.com
+   (token source: vikasdubey-site/site/src/styles/tokens.css).
+   Applied to the app chrome only; diagrams keep their own Mermaid theme. */
+@font-face {
+  font-family: "Fraunces Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/fonts/fraunces-latin-wght-normal.woff2) format("woff2-variations");
+}
+@font-face {
+  font-family: "Newsreader Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url(/fonts/newsreader-latin-wght-normal.woff2) format("woff2-variations");
+}
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url(/fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2-variations");
+}
+
+:root {
+  color-scheme: light;
+  --font-display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+  --sans: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
+  --mono: "JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace;
+
+  --bg: #e8ecdf;
+  --panel-bg: #f2f5ea;
+  --text: #1a2a20;
+  --text-muted: #3f5146;
+  --border: #bfc9b2;
+  --accent: #b4532a;
+  --accent-hover: #98421f;
+  --accent-ink: #ffffff;
+  --accent-secondary: #24593a;
+  --danger: #8f2f22;
+  --grain: 0.06;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 10px 24px -16px rgba(26, 42, 32, 0.35);
+  --shadow-lg: 0 14px 32px -12px rgba(26, 42, 32, 0.4);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0e27;
+  --panel-bg: #12183b;
+  --text: #f8fafc;
+  --text-muted: #c8cbd1;
+  --border: #1e295d;
+  --accent: #a3e635;
+  --accent-hover: #bef264;
+  --accent-ink: #0a0e27;
+  --accent-secondary: #ff4d6d;
+  --danger: #f0a090;
+  --grain: 0.05;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 28px -16px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 14px 32px -12px rgba(0, 0, 0, 0.8);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font: 15px/1.5 var(--sans);
+  color: var(--text);
+  background: var(--bg);
+  overflow-x: hidden;
+}
+
+/* paper grain, as on the main site */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  opacity: var(--grain);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  mix-blend-mode: multiply;
+}
+
+:root[data-theme="dark"] body::before {
+  mix-blend-mode: screen;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

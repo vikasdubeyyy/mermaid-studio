@@ -1,0 +1,7 @@
+export const SAMPLE_DIAGRAM = `flowchart TD
+    A[Start] --> B{Is it working?}
+    B -- Yes --> C[Ship it]
+    B -- No --> D[Debug]
+    D --> B
+    C --> E[Celebrate]
+`;
