@@ -10,7 +10,6 @@ const SANS = `${SANS_FAMILY}, "Segoe UI", system-ui, sans-serif`;
 const MONO = `${MONO_FAMILY}, Consolas, Menlo, monospace`;
 
 const PADDING = 28;
-const CORNER = 9;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 interface Tint {
@@ -71,8 +70,11 @@ const DARK: Palette = {
   cardShadow: "drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45))",
 };
 
-export function lavenderConfig(dark: boolean): MermaidConfig {
-  const { canvas, ink, muted, line, tints } = dark ? DARK : LIGHT;
+// The `elk` keys come from @mermaid-js/layout-elk, so Mermaid's own type does not list them.
+type LavenderConfig = MermaidConfig & { elk: { nodePlacementStrategy: string } };
+
+export function lavenderConfig(dark: boolean): LavenderConfig {
+  const { canvas, ink, line, tints } = dark ? DARK : LIGHT;
   return {
     theme: "base",
     themeVariables: {
@@ -90,26 +92,40 @@ export function lavenderConfig(dark: boolean): MermaidConfig {
       edgeLabelBackground: canvas,
     },
     flowchart: {
-      defaultRenderer: "elk",
-      curve: "linear",
-      htmlLabels: true,
+      layout: "elk",
+      curve: "rounded",
       padding: 14,
+      minNodeWidth: 0,
       nodeSpacing: 46,
-      rankSpacing: 58,
+      rankSpacing: 36,
       subGraphTitleMargin: { top: 8, bottom: 18 },
       wrappingWidth: 260,
     },
     elk: { nodePlacementStrategy: "NETWORK_SIMPLEX" },
-    // Font rules go here rather than in the post-processing so that Mermaid
-    // measures labels with them and sizes each box to fit. Node text takes no
-    // colour here, so a `classDef` or `style` colour in the source still applies.
-    themeCSS: `
-      p { font-family: ${SANS}; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.65; text-align: left; }
-      small { font-family: ${MONO}; font-size: 10.6px; font-weight: 400; color: ${muted}; }
-      .cluster-label p { font-family: ${MONO}; font-size: 11.2px; font-weight: 400; letter-spacing: 0.07em; text-transform: uppercase; color: ${muted}; }
-      .edgeLabel p { font-family: ${MONO}; font-size: 10.6px; font-weight: 400; color: ${muted}; text-align: center; padding: 1px 8px; border-radius: 6px; }
-    `,
   };
+}
+
+/**
+ * Label typography. Mermaid measures labels in the page to size each box, so
+ * these rules must be on the page while it renders, and inside the SVG after.
+ */
+function labelCss(scope: string, { muted }: Palette): string {
+  const label = `${scope} .html-label`;
+  return `
+    ${label} { font-family: ${SANS} !important; font-size: 14px !important; font-weight: 600 !important; letter-spacing: -0.01em; line-height: 1.65 !important; text-align: left !important; }
+    ${label} small { font-family: ${MONO}; font-size: 10.6px; font-weight: 400; color: ${muted}; }
+    ${scope} .cluster-label .html-label { font-family: ${MONO} !important; font-size: 11.2px !important; font-weight: 400 !important; letter-spacing: 0.07em; text-transform: uppercase; }
+    ${label}.edgeLabel { font-family: ${MONO} !important; font-size: 10.6px !important; font-weight: 400 !important; text-align: center !important; padding: 1px 8px; }
+  `;
+}
+
+/** Puts the label rules on the page for a lavender render, or takes them off (null). */
+export function setLabelStyles(dark: boolean | null): void {
+  const existing = document.getElementById("lavender-labels");
+  if (dark === null) return existing?.remove();
+  const style = existing ?? document.head.appendChild(document.createElement("style"));
+  style.id = "lavender-labels";
+  style.textContent = labelCss("", dark ? DARK : LIGHT);
 }
 
 let assets: Promise<string> | undefined;
@@ -171,6 +187,9 @@ function contains(box: Box, p: Point): boolean {
 function paint(el: SVGElement, styles: Record<string, string>): void {
   const authored = el.getAttribute("style") ?? "";
   for (const [name, value] of Object.entries(styles)) {
+    // The source's own colours arrive as a style or as a plain attribute; theme ones use var().
+    const attribute = el.getAttribute(name);
+    if (attribute && attribute !== "none" && !attribute.startsWith("var(")) continue;
     if (!new RegExp(`(^|;)\\s*${name}\\s*:`).test(authored)) el.style.setProperty(name, value, "important");
   }
 }
@@ -209,15 +228,26 @@ function addInsetShadow(svg: SVGSVGElement, { color, opacity }: Palette["inset"]
 
 /** Colours label text, leaving anything the diagram source coloured itself. */
 function tintText(root: Element, selector: string, color: string): void {
-  for (const el of root.querySelectorAll<HTMLElement>(selector)) {
-    if (!el.closest<HTMLElement>("[style*='color:']:not(div)")) el.style.setProperty("color", color, "important");
-  }
+  for (const el of root.querySelectorAll<HTMLElement>(selector)) el.style.setProperty("color", color, "important");
 }
 
 /** Whether a fill written in the diagram source is light enough to need dark text. */
 function isLight(shape: SVGElement): boolean {
   const rgb = getComputedStyle(shape).fill.match(/\d+(\.\d+)?/g)?.map(Number);
   return !!rgb && 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] > 150;
+}
+
+/**
+ * Mermaid measures a group title outside its group, so without the capitals and
+ * spacing it is drawn with. Widen its box to the text as drawn.
+ */
+function fitGroupTitle(label: SVGGElement): void {
+  const holder = label.querySelector("foreignObject");
+  const text = holder?.querySelector<HTMLElement>(".html-label");
+  if (!holder || !text) return;
+  text.style.whiteSpace = "nowrap";
+  text.style.maxWidth = "none";
+  holder.setAttribute("width", String(Math.ceil(text.scrollWidth) + 1));
 }
 
 function stylePanels(svg: SVGSVGElement, palette: Palette): Panel[] {
@@ -236,7 +266,10 @@ function stylePanels(svg: SVGSVGElement, palette: Palette): Panel[] {
     paint(rect, { fill: tint.panel, stroke: tint.panelEdge, "stroke-width": "1px" });
     const label = g.querySelector<SVGGElement>(":scope > .cluster-label");
     label?.setAttribute("transform", `translate(${rect.x.baseVal.value + 16}, ${rect.y.baseVal.value + 10})`);
-    if (label && tint.accent) tintText(label, "p", tint.accent);
+    if (label) {
+      tintText(label, ".html-label", tint.accent ?? palette.muted);
+      fitGroupTitle(label);
+    }
     return { box, tint };
   });
 }
@@ -247,7 +280,7 @@ function styleNodes(svg: SVGSVGElement, panels: Panel[], palette: Palette): void
     const tint = tintAt(panels, { x: box.x + box.width / 2, y: box.y + box.height / 2 }) ?? palette.loose;
     let lightFill = false;
     for (const shape of node.querySelectorAll<SVGElement>(
-      ":scope > rect, :scope > circle, :scope > ellipse, :scope > polygon, :scope > path, :scope > g:not(.label) > *",
+      ":scope > rect, :scope > circle, :scope > ellipse, :scope > polygon, :scope > path, :scope > g:not(:has(foreignObject)) > *",
     )) {
       if (shape.tagName === "rect") {
         const round = Math.max(10, Number(shape.getAttribute("rx")) || 0);
@@ -258,16 +291,19 @@ function styleNodes(svg: SVGSVGElement, panels: Panel[], palette: Palette): void
       shape.style.filter = palette.cardShadow;
       lightFill ||= isLight(shape);
     }
-    const coloured = /(^|;)\s*color\s*:/.test(node.querySelector(":scope > g.label")?.getAttribute("style") ?? "");
+    // A `color:` from the source (style / classDef) wins over the theme.
+    const chosen = node.querySelector("g[fill]:has(foreignObject)")?.getAttribute("fill");
+    const coloured = !!chosen && !chosen.startsWith("var(");
     if (coloured) {
-      // The source chose a text colour: the second line is a softer shade of it.
+      // The second line is a softer shade of the chosen colour.
+      tintText(node, ".html-label", chosen);
       for (const small of node.querySelectorAll<HTMLElement>("small")) {
         small.style.color = "inherit";
         small.style.opacity = "0.75";
       }
     } else if (palette === DARK && lightFill) {
       // In the dark, a light fill from the source would swallow the pale text.
-      tintText(node, "p", LIGHT.ink);
+      tintText(node, ".html-label", LIGHT.ink);
       for (const small of node.querySelectorAll<HTMLElement>("small")) small.style.color = LIGHT.muted;
     } else if (tint.accent) {
       tintText(node, "small", tint.accent);
@@ -275,58 +311,21 @@ function styleNodes(svg: SVGSVGElement, panels: Panel[], palette: Palette): void
   }
 }
 
-function readPoints(path: SVGPathElement): Point[] {
-  try {
-    return JSON.parse(atob(path.getAttribute("data-points") ?? "")) as Point[];
-  } catch {
-    return [];
-  }
-}
-
-function roundedPath(points: Point[]): string {
-  const toward = (from: Point, to: Point, d: number) => {
-    const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-    return { x: from.x + ((to.x - from.x) / length) * d, y: from.y + ((to.y - from.y) / length) * d };
-  };
-  let d = `M${points[0].x},${points[0].y}`;
-  for (let i = 1; i < points.length - 1; i++) {
-    const [prev, p, next] = [points[i - 1], points[i], points[i + 1]];
-    const r = Math.min(
-      CORNER,
-      Math.hypot(p.x - prev.x, p.y - prev.y) / 2,
-      Math.hypot(next.x - p.x, next.y - p.y) / 2,
-    );
-    const a = toward(p, prev, r);
-    const b = toward(p, next, r);
-    d += ` L${a.x},${a.y} Q${p.x},${p.y} ${b.x},${b.y}`;
-  }
-  const last = points[points.length - 1];
-  return `${d} L${last.x},${last.y}`;
-}
-
-function styleEdges(svg: SVGSVGElement, panels: Panel[], { line, canvas }: Palette): void {
-  // ELK routes at right angles; only the corners need softening.
-  for (const path of svg.querySelectorAll<SVGPathElement>("g.edgePaths path[data-points]")) {
-    const points = readPoints(path);
-    if (points.length > 1) path.setAttribute("d", roundedPath(points));
-  }
-
-  for (const path of svg.querySelectorAll<SVGPathElement>("g.edgePaths path")) {
-    const dotted = path.classList.contains("edge-pattern-dotted");
-    const thick = path.classList.contains("edge-thickness-thick");
-    paint(path, {
-      stroke: line,
-      "stroke-width": thick ? "2.4px" : "1.3px",
-      "stroke-dasharray": dotted ? "2.5 4.5" : "none",
-      fill: "none",
-    });
-  }
-  for (const marker of svg.querySelectorAll<SVGMarkerElement>("marker")) {
-    marker.setAttribute("markerWidth", String(Number(marker.getAttribute("markerWidth") ?? 8) * 0.85));
-    marker.setAttribute("markerHeight", String(Number(marker.getAttribute("markerHeight") ?? 8) * 0.85));
-    for (const shape of marker.querySelectorAll<SVGElement>("path, circle")) {
-      shape.style.setProperty("fill", line, "important");
-      shape.style.setProperty("stroke", line, "important");
+function styleEdges(svg: SVGSVGElement, panels: Panel[], { line, canvas, muted }: Palette): void {
+  for (const edge of svg.querySelectorAll<SVGGElement>("g.edgePaths g.edge")) {
+    const dotted = edge.classList.contains("edge-pattern-dotted");
+    const thick = edge.classList.contains("edge-thickness-thick");
+    for (const path of edge.querySelectorAll<SVGPathElement>(":scope > path:not(.marker)")) {
+      paint(path, {
+        stroke: line,
+        "stroke-width": thick ? "2.4px" : "1.3px",
+        "stroke-dasharray": dotted ? "2.5 4.5" : "none",
+        fill: "none",
+      });
+    }
+    for (const head of edge.querySelectorAll<SVGElement>(":scope > .marker")) {
+      // Filled heads take the line colour; open ones keep their empty middle.
+      paint(head, head.getAttribute("fill") === "none" ? { stroke: line } : { fill: line });
     }
   }
 
@@ -335,9 +334,9 @@ function styleEdges(svg: SVGSVGElement, panels: Panel[], { line, canvas }: Palet
     if (!label.textContent?.trim()) continue;
     const box = boxIn(label, svg);
     const fill = tintAt(panels, { x: box.x + box.width / 2, y: box.y + box.height / 2 })?.panel ?? canvas;
-    for (const el of label.querySelectorAll<HTMLElement>(".labelBkg, span.edgeLabel, p")) {
-      el.style.setProperty("background-color", el.tagName === "P" ? fill : "transparent", "important");
-    }
+    const backing = label.querySelector<SVGRectElement>(":scope > rect");
+    if (backing) paint(backing, { fill, stroke: "none" });
+    tintText(label, ".html-label", muted);
   }
 }
 
@@ -369,6 +368,6 @@ export function decorateLavender(svg: SVGSVGElement, fontCss: string, dark: bool
   }
   addCanvas(svg, palette.canvas);
   const fonts = document.createElementNS(SVG_NS, "style");
-  fonts.textContent = fontCss;
+  fonts.textContent = fontCss + labelCss(`#${svg.id}`, palette);
   svg.prepend(fonts);
 }
